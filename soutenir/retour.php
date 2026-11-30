@@ -13,6 +13,11 @@ contribution_headers();
 
 $state = preg_replace('/[^a-f0-9]/', '', strtolower((string)($_GET['state'] ?? ''))) ?? '';
 $record = $state !== '' ? ($_SESSION['contribution_records'][$state] ?? null) : null;
+if(!is_array($record)&&preg_match('/^[a-f0-9]{48}$/D',$state)){
+    try{require_once '/home/sc1leja3715/public_html/lepotager.org/paiement/includes/stancer-tracker.php';
+        $record=lpw_stancer_tracker()->get('vevak',$state);
+    }catch(Throwable $e){error_log('[VeVak] Private contribution return unavailable');}
+}
 $error = $_SESSION['contribution_error'] ?? null;
 unset($_SESSION['contribution_error']);
 $lang = is_array($record) ? (string)($record['lang'] ?? 'fr') : (is_array($error) ? (string)($error['lang'] ?? 'fr') : 'fr');
@@ -21,6 +26,9 @@ $details = ['kind'=>'pending','label'=>$lang === 'en' ? 'Verification in progres
 if (is_array($record) && !empty($record['payment_intent_id'])) {
     try {
         $intent = contribution_request('GET', '/payment_intents/' . rawurlencode((string)$record['payment_intent_id']));
+        if(($intent['id']??'')!==$record['payment_intent_id'] || (int)($intent['amount']??0)!==(int)$record['amount_cents']
+            || strtolower((string)($intent['currency']??''))!=='eur'
+            || (isset($record['order_id'])&&($intent['order_id']??'')!==$record['order_id']))throw new RuntimeException('Contribution mismatch');
         $payment = null;
         $paymentId = (string)($intent['payment'] ?? '');
         if (preg_match('/^paym_[A-Za-z0-9]{24}$/', $paymentId)) {

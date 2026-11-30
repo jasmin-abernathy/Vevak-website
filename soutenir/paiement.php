@@ -32,13 +32,18 @@ try {
     $cents = contribution_amount_to_cents($rawAmount);
     $state = bin2hex(random_bytes(24));
     $returnUrl = CONTRIBUTION_RETURN_URL . '?state=' . rawurlencode($state);
+    require_once '/home/sc1leja3715/public_html/lepotager.org/paiement/includes/stancer-tracker.php';
+    $orderRef='VEVAK-' . gmdate('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(3)));
+    $tracking=['order_id'=>$orderRef,'amount_cents'=>$cents,'created_at'=>time(),'lang'=>$lang,
+        'environment'=>str_starts_with(contribution_config()['key'],'stest_')?'sandbox':'live','payment_intent_id'=>null];
+    lpw_stancer_tracker()->save('vevak',$state,$tracking);
     session_write_close();
 
     $intent = contribution_request('POST', '/payment_intents/', [
         'amount' => $cents,
         'currency' => 'eur',
         'description' => 'Contribution libre VeVak — Le Potager du Web',
-        'order_id' => 'VEVAK-' . gmdate('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(3))),
+        'order_id' => $orderRef,
         'methods_allowed' => ['card'],
         'threeds' => 'required',
         'capture' => true,
@@ -53,12 +58,15 @@ try {
         throw new RuntimeException('Réponse de paiement invalide.');
     }
 
+    $tracking['payment_intent_id']=$id;$tracking['payment_url']=$url;
+    lpw_stancer_tracker()->save('vevak',$state,$tracking);
     contribution_start_session();
     foreach (($_SESSION['contribution_records'] ?? []) as $key => $record) {
         if ((int)($record['created_at'] ?? 0) < time() - 86400) unset($_SESSION['contribution_records'][$key]);
     }
     $_SESSION['contribution_records'][$state] = [
         'payment_intent_id' => $id,
+        'order_id' => $orderRef,
         'amount_cents' => $cents,
         'created_at' => time(),
         'lang' => $lang,
@@ -69,7 +77,7 @@ try {
 } catch (Throwable $e) {
     error_log('[VeVak contribution] ' . $e->getMessage());
     contribution_start_session();
-    $_SESSION['contribution_error'] = ['lang'=>$lang, 'message'=>$lang === 'en' ? 'The contribution could not be prepared. No payment was requested.' : 'La contribution n’a pas pu être préparée. Aucun paiement n’a été demandé.'];
+    $_SESSION['contribution_error'] = ['lang'=>$lang, 'message'=>$lang === 'en' ? 'The contribution could not be confirmed. Please check before trying again.' : 'La contribution n’a pas pu être confirmée. Vérifie avant de réessayer.'];
     session_write_close();
     header('Location: /soutenir/retour.php?error=1', true, 303);
     exit;
