@@ -30,7 +30,10 @@ try {
 
     $rawAmount = isset($_POST['amount']) && $_POST['amount'] !== '' ? $_POST['amount'] : ($_POST['custom_amount'] ?? '');
     $cents = contribution_amount_to_cents($rawAmount);
-    $provider=(string)($_POST['payment_provider']??'stancer');
+    $shared='/home/sc1leja3715/public_html/lepotager.org/paiement/includes/';
+    require_once $shared.'checkout-policy.php';
+    $provider=(string)($_POST['payment_provider']??(lpw_stancer_new_checkout_allowed()?'stancer':'paypal'));
+    if($provider==='stancer'&&!lpw_stancer_new_checkout_allowed())throw new DomainException('Les nouveaux règlements Stancer sont suspendus. Utilisez PayPal.');
     if(!in_array($provider,['stancer','paypal'],true))throw new InvalidArgumentException('Moyen de paiement inconnu.');
     $shared='/home/sc1leja3715/public_html/lepotager.org/paiement/includes/';
     require_once $shared.'stancer-tracker.php';
