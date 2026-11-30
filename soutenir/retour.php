@@ -23,7 +23,22 @@ unset($_SESSION['contribution_error']);
 $lang = is_array($record) ? (string)($record['lang'] ?? 'fr') : (is_array($error) ? (string)($error['lang'] ?? 'fr') : 'fr');
 $details = ['kind'=>'pending','label'=>$lang === 'en' ? 'Verification in progress' : 'Vérification en cours'];
 
-if (is_array($record) && !empty($record['payment_intent_id'])) {
+$provider=is_array($record)&&($record['provider']??'')==='paypal'?'paypal':'stancer';
+$providerLabel=$provider==='paypal'?'PayPal':'Stancer';
+$resume=null;
+if(is_array($record)&&$provider==='paypal'){
+    try{
+        require_once '/home/sc1leja3715/public_html/lepotager.org/paiement/includes/product-paypal.php';
+        $s=lpw_product_paypal();
+        $v=$s->receipt('vevak',$state,(int)$record['amount_cents']);
+        if(($v['paid']??false)===true)$details=['kind'=>'success','label'=>$lang==='en'?'Confirmed':'Confirmée'];
+        elseif(($v['status']??'')==='VOIDED')$details=['kind'=>'error','label'=>$lang==='en'?'Not completed':'Non aboutie'];
+        elseif(lpw_product_paypal_enabled('vevak')){
+            $saved=(new LpwMerchantOrders(lpw_product_paypal_root().'/merchant-orders'))->findBusiness('live','vevak',$state);
+            if(is_string($saved['approval_url']??null)&&($v['status']??'')!=='APPROVED')$resume=$saved['approval_url'];
+        }
+    }catch(Throwable $e){error_log('[VeVak] PayPal receipt unavailable');}
+} elseif (is_array($record) && !empty($record['payment_intent_id'])) {
     try {
         $intent = contribution_request('GET', '/payment_intents/' . rawurlencode((string)$record['payment_intent_id']));
         if(($intent['id']??'')!==$record['payment_intent_id'] || (int)($intent['amount']??0)!==(int)$record['amount_cents']
@@ -35,10 +50,12 @@ if (is_array($record) && !empty($record['payment_intent_id'])) {
             $payment = contribution_request('GET', '/payments/' . rawurlencode($paymentId));
         }
         $details = contribution_status($intent, $payment);
+        if($details['kind']==='pending'&&is_string($record['payment_url']??null)&&str_starts_with($record['payment_url'],'https://payment.stancer.com/'))$resume=$record['payment_url'];
     } catch (Throwable $e) {
         error_log('[VeVak contribution return] ' . $e->getMessage());
     }
 }
+if(is_array($record)&&in_array($details['kind'],['success','error'],true)&&($_SESSION['contribution_open']??'')===$state&&$details['kind']==='success')unset($_SESSION['contribution_open']);
 if (is_array($error)) $details = ['kind'=>'error','label'=>$lang === 'en' ? 'Not started' : 'Non démarrée'];
 
 $isEn = $lang === 'en';
@@ -46,8 +63,8 @@ $title = $details['kind'] === 'success'
     ? ($isEn ? 'Thank you for your contribution' : 'Merci pour ta contribution')
     : ($details['kind'] === 'error' ? ($isEn ? 'The contribution did not start' : 'La contribution n’a pas démarré') : ($isEn ? 'Contribution being verified' : 'Contribution en cours de vérification'));
 $message = $details['kind'] === 'success'
-    ? ($isEn ? 'Stancer confirms that the payment was completed. Thank you for helping VeVak move forward.' : 'Stancer confirme que le paiement a abouti. Merci d’aider VeVak à avancer.')
-    : ($details['kind'] === 'error' ? ($isEn ? 'No payment is shown as confirmed from this attempt.' : 'Aucun paiement n’est indiqué comme confirmé pour cette tentative.') : ($isEn ? 'Stancer or your bank may still be finalising the operation. Avoid immediately starting a second payment.' : 'Stancer ou ta banque peut encore finaliser l’opération. Évite de relancer immédiatement un second paiement.'));
+    ? ($isEn ? 'The payment provider confirms that the payment was completed. Thank you for helping VeVak move forward.' : 'Le prestataire confirme que le paiement a abouti. Merci d’aider VeVak à avancer.')
+    : ($details['kind'] === 'error' ? ($isEn ? 'No payment is shown as confirmed from this attempt.' : 'Aucun paiement n’est indiqué comme confirmé pour cette tentative.') : ($isEn ? 'Your payment provider or bank may still be finalising the operation. Avoid immediately starting a second payment.' : 'Le prestataire ou ta banque peut encore finaliser l’opération. Évite de relancer immédiatement un second paiement.'));
 ?>
 <!doctype html>
 <html lang="<?= $isEn ? 'en' : 'fr' ?>">
@@ -61,9 +78,11 @@ $message = $details['kind'] === 'success'
 </head>
 <body>
 <main id="main">
-  <section class="support-hero"><div class="wrap statement"><p class="eyebrow"><?= $isEn ? 'Stancer return' : 'Retour Stancer' ?></p><h1><?= contribution_escape($title) ?>.</h1><p class="lead"><?= contribution_escape($message) ?></p></div></section>
+  <section class="support-hero"><div class="wrap statement"><p class="eyebrow"><?= contribution_escape($isEn ? $providerLabel.' return' : 'Retour '.$providerLabel) ?></p><h1><?= contribution_escape($title) ?>.</h1><p class="lead"><?= contribution_escape($message) ?></p></div></section>
   <section class="section compact"><div class="wrap"><article class="support-promise"><h2><?= $isEn ? 'Status' : 'État' ?> : <?= contribution_escape((string)$details['label']) ?></h2>
   <?php if(is_array($record)):?><p><?= $isEn ? 'Amount' : 'Montant' ?> : <strong><?= contribution_escape(number_format(((int)$record['amount_cents'])/100,2,',',' ')) ?> €</strong></p><?php endif;?>
+  <?php if($resume!==null&&$details['kind']==='pending'):?><p><a class="button primary" href="<?=contribution_escape($resume)?>"><?= $isEn?'Resume this contribution':'Reprendre cette contribution'?></a></p><?php endif;?>
+  <?php if($provider==='paypal'&&$details['kind']==='pending'):?><p><a class="button" href="?state=<?=rawurlencode($state)?>"><?= $isEn?'Check again':'Vérifier à nouveau'?></a></p><?php endif;?>
   <p><a class="button primary" href="<?= $isEn ? '../en/support/' : './' ?>"><?= $isEn ? 'Back to support page' : 'Retour à la page de soutien' ?></a></p></article></div></section>
 </main>
 </body>
