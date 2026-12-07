@@ -29,11 +29,16 @@ jobs:
           coverage: none
       - name: PHP syntax
         run: find soutenir -type f -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Shared Stancer contract
+      - name: One-off contribution contract
         shell: bash
         run: |
           set -euo pipefail
+          for page in soutenir/index.html en/support/index.html; do
+            grep -Fq 'https://revolut.me/jasumino' "$page"
+            ! grep -Ei 'paypal|<form|support-payment\.js' "$page"
+          done
+          grep -Fq "'paypal'=>false" soutenir/paypal-disponible.php
+          ! grep -E 'payment_intents|product_paypal\(\)->start' soutenir/paiement.php
+          grep -Fq 'retour.php?state=' soutenir/paiement.php
           grep -Fq "/home/sc1leja3715/stancer-private/private/stancer-config.php" soutenir/stancer-contribution.php
-          grep -Fq "payment.stancer.com" soutenir/paiement.php
-          grep -Fq 'placeholder="1"' soutenir/index.html
           ! grep -RInE 's(test|prod)_[A-Za-z0-9]{20,}' soutenir en/support
