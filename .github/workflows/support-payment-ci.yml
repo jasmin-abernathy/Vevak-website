@@ -35,10 +35,10 @@ jobs:
           set -euo pipefail
           for page in soutenir/index.html en/support/index.html; do
             grep -Fq 'https://revolut.me/jasumino' "$page"
-            ! grep -Ei 'paypal|<form|support-payment\.js' "$page"
+            if grep -Ei 'paypal|<form|support-payment\.js' "$page"; then exit 1; fi
           done
           grep -Fq "'paypal'=>false" soutenir/paypal-disponible.php
-          ! grep -E 'payment_intents|product_paypal\(\)->start' soutenir/paiement.php
+          if grep -E 'payment_intents|product_paypal\(\)->start' soutenir/paiement.php; then exit 1; fi
           grep -Fq 'retour.php?state=' soutenir/paiement.php
           grep -Fq "/home/sc1leja3715/stancer-private/private/stancer-config.php" soutenir/stancer-contribution.php
           ! grep -RInE 's(test|prod)_[A-Za-z0-9]{20,}' soutenir en/support
