@@ -75,9 +75,9 @@
           <p>Locations flagged as mocked by Android are rejected.</p>
 
           <h2>4. Optional single-slot background refresh</h2>
-          <p>During a fresh setup, VeVak may present keeping one recent last point as the recommended option, with a target interval of 30 minutes. The user can turn this off or choose a target interval of 15, 30 or 60 minutes.</p>
-          <p>Obtaining a new Android location while VeVak is not visible requires a separate Android background-location permission. That permission is always granted or refused by the user through Android; VeVak does not bypass it. The core SMS feature continues to work without it.</p>
-          <p>The scheduler stores no history, does not run a permanent location service and does not use a repeating exact alarm. Android and Doze may delay refreshes. Optional restart-after-reboot behaviour may schedule the next refresh without opening the app or creating a permanent notification.</p>
+          <p>During a fresh setup, VeVak preselects the recommended option to keep one recent last point, with a target interval of 30 minutes. The user can uncheck it during setup, turn it off later in Safety, or choose a target interval of 15, 30 or 60 minutes.</p>
+          <p>Obtaining a new Android location while VeVak is not visible requires a separate Android background-location permission. The preselected preference does not grant that permission: the user must explicitly grant it through Android and can continue without it. The core SMS feature continues to work without it. The scheduler starts only after setup is complete, while a contact authorisation is active and Android background access or the separately enabled network/IP estimate (off by default) is available. Otherwise it remains suspended.</p>
+          <p>The scheduler stores no history, does not run a permanent location service and does not use a repeating exact alarm. Android and Doze may delay refreshes. Restart-after-reboot is recommended by default when refresh is enabled, can be turned off, and may schedule the next refresh without opening the app or creating a permanent notification.</p>
 
           <h2>5. Optional network/IP estimation</h2>
           <p>Network estimation is optional. If enabled and local sources are insufficient, VeVak may make an HTTPS request to the public beaconDB service based on the connection’s public IP address.</p>
